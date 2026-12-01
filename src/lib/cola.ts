@@ -42,28 +42,29 @@ function peticion(op: Operacion): RequestInit {
   return { method: op.metodo, body: JSON.stringify(op.json ?? {}), headers };
 }
 
-export type Resultado = { ok: true; datos: any; enCola?: boolean } | { ok: false; error: string };
+export type Resultado = { ok: true; datos: any; enCola?: boolean; motivo?: "sin_conexion" | "servidor" } | { ok: false; error: string };
 
 /** Envía una operación. Si no hay conexión, la deja en cola y devuelve ok con enCola. */
 export async function enviar(op: Omit<Operacion, "id"> & { id?: string }): Promise<Resultado> {
   const completa: Operacion = { id: op.id ?? nuevoId(), ...op } as Operacion;
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return encolar(completa);
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return encolar(completa, "sin_conexion");
   try {
     const r = await fetch(completa.url, peticion(completa));
     const datos = await r.json().catch(() => ({}));
-    if (r.status >= 500) return encolar(completa);
+    // Un fallo del servidor no pierde el cambio: se guarda y se reintenta.
+    if (r.status >= 500) return encolar(completa, "servidor");
     if (!r.ok) return { ok: false, error: datos.error ?? "No se ha podido guardar." };
     return { ok: true, datos };
   } catch {
-    return encolar(completa);
+    return encolar(completa, "sin_conexion");
   }
 }
 
-async function encolar(op: Operacion): Promise<Resultado> {
+async function encolar(op: Operacion, motivo: "sin_conexion" | "servidor"): Promise<Resultado> {
   const c = await leerCola();
   c.push(op);
   await guardarCola(c);
-  return { ok: true, datos: {}, enCola: true };
+  return { ok: true, datos: {}, enCola: true, motivo };
 }
 
 export async function procesarCola() {

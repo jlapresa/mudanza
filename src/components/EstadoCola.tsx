@@ -43,7 +43,7 @@ export default function EstadoCola() {
   return (
     <div className="cola" role="status" aria-live="polite">
       {!online ? "Sin conexión. " : ""}
-      {n ? `${n} ${n === 1 ? "cambio pendiente" : "cambios pendientes"} de enviar` : "Los cambios se guardarán al volver la conexión"}
+      {n ? `${n} ${n === 1 ? "cambio guardado en el móvil" : "cambios guardados en el móvil"}, pendientes de enviar${online ? ". Reintentando…" : ""}` : "Los cambios se guardarán al volver la conexión"}
     </div>
   );
 }

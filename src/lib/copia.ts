@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { guardar } from "./almacen";
+import { guardarAjuste } from "./ajustes";
 
 // Copia diaria de la base de datos en el almacenamiento privado (copias/AAAA-MM-DD.json).
 // Las fotos ya viven en ese almacenamiento y la app nunca las borra de él
@@ -13,6 +14,7 @@ export async function copiaDiaria(ahora = new Date()) {
   const clave = `copias/${ahora.toISOString().slice(0, 10)}.json`;
   await guardar(clave, Buffer.from(JSON.stringify(datos)), "application/json");
   await borrarAntiguas(30);
+  await guardarAjuste("ultima_copia", ahora.toISOString());
   return clave;
 }
 

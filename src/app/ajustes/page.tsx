@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Copiar from "@/components/Copiar";
 import { darAcceso, emailPermitido, enlaceEquipo, nuevoToken, regenerarEnlaceEquipo } from "@/lib/acceso";
 import { urlBase } from "@/lib/avisos";
+import { probarAlmacen } from "@/lib/almacen";
 import { db } from "@/lib/db";
 import { exigirResponsablePagina, usuarioActual, esResponsable } from "@/lib/sesion";
 import { leerAjuste, guardarAjuste } from "@/lib/ajustes";
@@ -24,8 +25,9 @@ const aLocal = (iso: string) => {
   return s.slice(0, 16).replace(" ", "T");
 };
 
-export default async function Ajustes({ searchParams }: { searchParams: Promise<{ malas?: string }> }) {
-  const { malas } = await searchParams;
+export default async function Ajustes({ searchParams }: { searchParams: Promise<{ malas?: string; almacen?: string }> }) {
+  const { malas, almacen } = await searchParams;
+  const [nFotos, ultimaCopia] = await Promise.all([db.foto.count(), leerAjuste("ultima_copia")]);
   const base = urlBase();
   const equipo = await enlaceEquipo();
   const yo = await exigirResponsablePagina();
@@ -118,6 +120,14 @@ export default async function Ajustes({ searchParams }: { searchParams: Promise<
     revalidatePath("/ajustes");
   }
 
+  async function comprobarAlmacen() {
+    "use server";
+    await soloResponsable();
+    const r = await probarAlmacen();
+    redirect(`/ajustes?almacen=${encodeURIComponent(r.ok ? `ok|${r.donde}` : `error|${r.donde}|${r.error}`)}#estado`);
+  }
+  const [estadoAlmacen, dondeAlmacen, errorAlmacen] = (almacen ?? "").split("|");
+
   return (
     <div style={{ maxWidth: 760 }}>
       <h1>Ajustes</h1>
@@ -158,6 +168,12 @@ export default async function Ajustes({ searchParams }: { searchParams: Promise<
         <input name="nombre" placeholder="Nueva zona" aria-label="Nueva zona" style={{ flex: 1 }} />
         <button>Añadir zona</button>
       </form>
+
+      <h2 id="estado">Estado</h2>
+      <p>{nFotos} {nFotos === 1 ? "foto guardada" : "fotos guardadas"}. Última copia de seguridad: {ultimaCopia ? fecha(ultimaCopia, true) : "ninguna todavía"}.</p>
+      {estadoAlmacen === "ok" && <p className="ok-banda" role="status">El almacenamiento de fotos funciona ({dondeAlmacen}).</p>}
+      {estadoAlmacen === "error" && <p className="error" role="alert">El almacenamiento de fotos falla ({dondeAlmacen}): {errorAlmacen}</p>}
+      <form action={comprobarAlmacen}><button>Comprobar el almacenamiento de fotos</button></form>
 
       <h2 id="enlace-equipo">Enlace del equipo</h2>
       <p className="sutil">Un único enlace para todo el personal. Quien lo abre se registra con su nombre y su correo de Quum y entra con rol de equipo: ve el mercadillo y pide. Compártelo en el canal general de Teams.</p>

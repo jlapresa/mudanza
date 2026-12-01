@@ -102,6 +102,8 @@ export default function Ficha({ a, zonas, editar, responsable, anterior, siguien
           descripcion: `Foto de ${a.codigo}`,
         });
         if (!r.ok) setMsg({ tipo: "error", texto: r.error });
+        else if (r.enCola && r.motivo === "servidor")
+          setMsg({ tipo: "error", texto: "El servidor no ha podido guardar la foto. La guardamos en el móvil y la reintentamos sola; avisa a quien organiza la mudanza si no se sube." });
         else if (r.enCola) setMsg({ tipo: "ok", texto: "Foto guardada en el móvil. Se subirá al volver la conexión." });
       } catch {
         setMsg({ tipo: "error", texto: "No se ha podido leer la imagen." });

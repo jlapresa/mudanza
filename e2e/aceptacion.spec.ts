@@ -225,7 +225,7 @@ test("Sin conexión: la decisión queda en cola y se envía al volver", async ({
   await page.getByRole("button", { name: "No se lleva", exact: true }).click();
   await page.getByRole("button", { name: "Reciclar" }).click();
   await expect(page.getByText("Se enviará al volver la conexión")).toBeVisible();
-  await expect(page.getByText(/cambio pendiente/)).toBeVisible();
+  await expect(page.getByText(/guardado en el móvil/)).toBeVisible();
   expect((await db.articulo.findUniqueOrThrow({ where: { id: a.id } })).decision).toBe("pendiente");
   await context.setOffline(false);
   await expect.poll(async () => (await db.articulo.findUniqueOrThrow({ where: { id: a.id } })).salida, { timeout: 15_000 }).toBe("reciclar");
@@ -372,4 +372,28 @@ test("Zonas: la nueva distribución sustituye a la anterior sin perder decisione
   await entrar(page, "javier@quum.com", "Javier", "responsable");
   await page.goto("/destinos");
   await expect(page.getByText("Esta zona ya no existe en la oficina nueva")).toBeVisible();
+});
+
+test("Fotos: si el servidor falla, la foto se guarda en el móvil y se sube sola después", async ({ page }) => {
+  await entrar(page, "javier@quum.com", "Javier", "responsable");
+  const a = await db.articulo.findUniqueOrThrow({ where: { codigo: "QM-0010" }, include: { _count: { select: { fotos: true } } } });
+  await page.goto(`/a/${a.codigo}`);
+  await expect(page.locator("#ficha-titulo")).toBeVisible();
+  // El almacenamiento responde con error, como pasaba en producción.
+  await page.route(`**/api/articulos/${a.id}/fotos`, (r) => r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"No se ha podido guardar la foto en el almacenamiento."}' }));
+  await page.locator('input[type="file"]').setInputFiles(FOTO);
+  await expect(page.getByText("El servidor no ha podido guardar la foto")).toBeVisible();
+  await expect(page.getByText(/guardado en el móvil/)).toBeVisible();
+  expect(await db.foto.count({ where: { articuloId: a.id } })).toBe(a._count.fotos);
+  // El servidor se recupera: la cola la sube sola.
+  await page.unroute(`**/api/articulos/${a.id}/fotos`);
+  await page.reload();
+  await expect.poll(() => db.foto.count({ where: { articuloId: a.id } }), { timeout: 30_000 }).toBe(a._count.fotos + 1);
+});
+
+test("Ajustes: comprobar el almacenamiento de fotos", async ({ page }) => {
+  await entrar(page, "javier@quum.com", "Javier", "responsable");
+  await page.goto("/ajustes");
+  await page.getByRole("button", { name: "Comprobar el almacenamiento de fotos" }).click();
+  await expect(page.getByText("El almacenamiento de fotos funciona")).toBeVisible();
 });

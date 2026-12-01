@@ -27,8 +27,13 @@ export const POST = manejar(async (req, { params }) => {
       throw new ErrorApi(400, "El archivo no parece una imagen.");
     }
     const base = `${a.codigo}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    await guardar(`${base}.jpg`, grande);
-    await guardar(`${base}-mini.jpg`, mini);
+    try {
+      await guardar(`${base}.jpg`, grande);
+      await guardar(`${base}-mini.jpg`, mini);
+    } catch (e) {
+      console.error("Fallo al guardar la foto en el almacenamiento", e);
+      throw new ErrorApi(503, "No se ha podido guardar la foto en el almacenamiento.");
+    }
     return db.$transaction(async (tx) => {
       const f = await tx.foto.create({
         data: { articuloId: id, clave: `${base}.jpg`, claveMini: `${base}-mini.jpg`, principal: a._count.fotos === 0, ancho: meta.width, alto: meta.height, subidaPorId: u.id },

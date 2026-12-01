@@ -44,3 +44,17 @@ export async function leer(clave: string): Promise<Buffer | null> {
     return null;
   }
 }
+
+/** Escribe y lee un archivo pequeño para comprobar que el almacenamiento funciona. */
+export async function probarAlmacen(): Promise<{ ok: boolean; donde: string; error?: string }> {
+  const donde = usarBlob() ? "Vercel Blob (privado)" : "carpeta local";
+  const marca = new Date().toISOString();
+  try {
+    await guardar("diagnostico/prueba.txt", Buffer.from(marca), "text/plain");
+    const leido = await leer("diagnostico/prueba.txt");
+    if (leido?.toString() !== marca) return { ok: false, donde, error: "Se ha escrito el archivo de prueba, pero no se ha podido leer." };
+    return { ok: true, donde };
+  } catch (e) {
+    return { ok: false, donde, error: e instanceof Error ? e.message : String(e) };
+  }
+}
