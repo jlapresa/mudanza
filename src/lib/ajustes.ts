@@ -3,19 +3,23 @@ import { db } from "./db";
 export const AJUSTES_INICIALES: Record<string, string> = {
   mercadillo_apertura: "2026-12-10T08:00:00+01:00",
   mercadillo_cierre: "2026-12-18T17:00:00+01:00",
-  recogida_limite: "2026-12-25T13:00:00+01:00",
+  recogida_limite: "2026-12-23T15:00:00+01:00",
 };
 
 /**
- * Cambio de plazos pedido el 14 de diciembre: el mercadillo cierra el viernes 18 a las 17:00
- * y lo asignado se recoge hasta el viernes 25 a las 13:00. Se aplica una sola vez; después mandan Ajustes.
+ * Cambios de plazos pedidos el 14 de diciembre. Cada versión se aplica una sola vez; después mandan Ajustes.
+ * 2: el mercadillo cierra el viernes 18 a las 17:00.
+ * 3: lo asignado se recoge hasta el miércoles 23 a las 15:00 (antes, viernes 25 a las 13:00).
  */
-const PLAZOS_VERSION = "2";
+const PLAZOS_VERSION = 3;
 async function asegurarPlazos() {
-  if ((await leerAjuste("plazos_version")) === PLAZOS_VERSION) return;
-  await guardarAjuste("mercadillo_cierre", AJUSTES_INICIALES.mercadillo_cierre);
+  const v = Number(await leerAjuste("plazos_version")) || 1;
+  if (v >= PLAZOS_VERSION) return;
+  if (v < 2) await guardarAjuste("mercadillo_cierre", AJUSTES_INICIALES.mercadillo_cierre);
   await guardarAjuste("recogida_limite", AJUSTES_INICIALES.recogida_limite);
-  await guardarAjuste("plazos_version", PLAZOS_VERSION);
+  // Las peticiones ya asignadas llevan su propia fecha: se mueven también.
+  await db.peticion.updateMany({ where: { estado: "asignada" }, data: { recogidaLimite: new Date(AJUSTES_INICIALES.recogida_limite) } });
+  await guardarAjuste("plazos_version", String(PLAZOS_VERSION));
 }
 
 export async function leerAjuste(clave: string): Promise<string> {

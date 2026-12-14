@@ -456,13 +456,14 @@ test("Ajustes: comprobar el almacenamiento de fotos", async ({ page }) => {
   await expect(page.getByText("El almacenamiento de fotos funciona")).toBeVisible();
 });
 
-test("Plazos: cierre el viernes 18 a las 17:00 y recogida hasta el viernes 25 a las 13:00", async ({ page }) => {
+test("Plazos: cierre el viernes 18 a las 17:00 y recogida hasta el miércoles 23 a las 15:00", async ({ page }) => {
   await db.ajuste.deleteMany({ where: { clave: { in: ["plazos_version", "mercadillo_cierre", "recogida_limite"] } } });
   await db.ajuste.create({ data: { clave: "mercadillo_cierre", valor: "2026-12-16T23:59:00+01:00" } });
   await page.goto("/mercadillo");
   const leer = async (clave: string) => new Date((await db.ajuste.findUniqueOrThrow({ where: { clave } })).valor).toISOString();
   expect(await leer("mercadillo_cierre")).toBe("2026-12-18T16:00:00.000Z");
-  expect(await leer("recogida_limite")).toBe("2026-12-25T12:00:00.000Z");
+  expect(await leer("recogida_limite")).toBe("2026-12-23T14:00:00.000Z");
+  await expect(page.getByText(/miércoles 23 de diciembre a las 15:00/)).toBeVisible();
   await expect(page.getByText(/viernes 18 de diciembre a las 17:00/).first()).toBeVisible();
   // Se aplica una sola vez: lo que se cambie después en Ajustes se respeta.
   await abrirMercadillo();
