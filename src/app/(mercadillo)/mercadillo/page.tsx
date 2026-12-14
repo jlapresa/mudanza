@@ -52,9 +52,9 @@ export default async function Mercadillo({ searchParams }: { searchParams: Promi
       <section className="mc-pasos" aria-labelledby="como">
         <h2 id="como" className="mc-oculto">Cómo funciona</h2>
         <ol>
-          <li><b>Pide</b> lo que quieras hasta el {diaLargo(plazo.cierre)}. Puedes retirar la petición mientras esté abierto.</li>
+          <li><b>Pide</b> lo que quieras hasta el {cierre}. Puedes retirar la petición mientras esté abierto.</li>
           <li><b>Al cerrar</b>, lo que haya pedido más gente de la que cabe se sortea. Si hay para todos, no hay sorteo.</li>
-          <li><b>Si te toca</b>, recógelo en su sala antes de {plazo.recogidaDias} días. Lo verás en Mis peticiones.</li>
+          <li><b>Si te toca</b>, recógelo en su sala hasta el {diaLargo(plazo.recogidaLimite)} a las {hora(plazo.recogidaLimite)}. Lo verás en Mis peticiones.</li>
         </ol>
       </section>
 

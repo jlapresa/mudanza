@@ -49,7 +49,7 @@ Vercel limita el plan gratuito (Hobby) a uso no comercial. Para Quum corresponde
 
 ## Tarea diaria
 
-`vercel.json` programa `/api/cron` cada día a las 07:15 UTC (08:15 en Madrid). La tarea publica para todo el mundo el aviso de apertura del mercadillo el día que abre y el recordatorio dos días antes del cierre, cada uno una sola vez. Además guarda una copia de la base de datos en Blob (`copias/AAAA-MM-DD.json`) y conserva las de los últimos 30 días. La app nunca borra fotos del almacenamiento: borrar una foto solo la quita de la ficha. Con la copia y el almacenamiento se puede restaurar todo.
+`vercel.json` programa `/api/cron` cada día a las 07:15 UTC (08:15 en Madrid) y una vez más el 18 de diciembre a las 16:05 UTC, justo después del cierre, para que el sorteo no espere a la mañana siguiente (en el plan gratuito de Vercel la hora puede variar dentro de esa hora). La tarea publica para todo el mundo el aviso de apertura del mercadillo el día que abre y el recordatorio dos días antes del cierre, cada uno una sola vez. Además guarda una copia de la base de datos en Blob (`copias/AAAA-MM-DD.json`) y conserva las de los últimos 30 días. La app nunca borra fotos del almacenamiento: borrar una foto solo la quita de la ficha. Con la copia y el almacenamiento se puede restaurar todo.
 
 `npm run cron` hace lo mismo a mano.
 
@@ -77,7 +77,7 @@ Es la única parte pública de la web: `/mercadillo`, la ficha de cada artículo
 
 Para pedir hay que escribir nombre y correo de Quum. La primera vez se crea una cuenta del equipo, se queda abierta en ese navegador y se enseña el enlace personal para entrar desde otro dispositivo. Un correo que ya existe no se puede volver a usar sin su enlace. Como la app no envía correos, no puede comprobar que el correo sea de quien lo escribe.
 
-Abre y cierra en las fechas de Ajustes (por defecto, del 10 al 16 de diciembre de 2026). Mientras está abierto no se asigna nada. Al cerrar, la tarea diaria reparte cada artículo pedido: si hay unidades para todas las peticiones, se asignan todas; si no, se sortea el orden entre quienes lo pidieron (con el generador aleatorio criptográfico) y se asigna en ese orden mientras queden unidades. El resultado queda en el historial del artículo con el orden del sorteo, y cada persona recibe un aviso. El responsable puede hacer el sorteo antes de que pase la tarea, desde Peticiones, y después dárselo a mano a otra persona si alguien no lo recoge.
+Abre y cierra en las fechas de Ajustes: del 10 de diciembre de 2026 al viernes 18 a las 17:00, y lo asignado se recoge hasta el viernes 25 a las 13:00. Esas dos fechas se fijaron con un cambio que se aplica una sola vez (`asegurarPlazos` en `src/lib/ajustes.ts`); después se cambian en Ajustes. Mientras está abierto no se asigna nada. Al cerrar, una tarea programada reparte cada artículo pedido: si hay unidades para todas las peticiones, se asignan todas; si no, se sortea el orden entre quienes lo pidieron (con el generador aleatorio criptográfico) y se asigna en ese orden mientras queden unidades. El resultado queda en el historial del artículo con el orden del sorteo, y cada persona recibe un aviso. El responsable puede hacer el sorteo antes de que pase la tarea, desde Peticiones, y después dárselo a mano a otra persona si alguien no lo recoge.
 
 El diseño del mercadillo está en `src/app/(mercadillo)/mercadillo.css`: tipografía Archivo con su eje de anchura y pegatinas redondas de color por estado (amarilla, libre o con una petición; rosa, se sorteará; verde, es tuyo).
 

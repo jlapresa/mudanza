@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { usuarioActual } from "@/lib/sesion";
 import { plazoMercadillo } from "@/lib/ajustes";
 import { urlBase } from "@/lib/avisos";
-import { diaLargo } from "@/lib/fechas-mercadillo";
+import { diaLargo, hora } from "@/lib/fechas-mercadillo";
 import Foto from "@/components/mercadillo/Foto";
 import Copiar from "@/components/Copiar";
 import RetirarPeticion from "@/components/mercadillo/RetirarPeticion";
@@ -35,9 +35,9 @@ export default async function MisPeticiones() {
   const texto = (p: (typeof ps)[number]) => {
     switch (p.estado) {
       case "abierta":
-        return plazo.cerrado ? "Pendiente de sorteo. El resultado sale la mañana después del cierre." : `Pedido. Se decide al cerrar, el ${diaLargo(plazo.cierre)}.`;
+        return plazo.cerrado ? "Pendiente de sorteo. El resultado sale poco después del cierre." : `Pedido. Se decide al cerrar, el ${diaLargo(plazo.cierre)} a las ${hora(plazo.cierre)}.`;
       case "asignada":
-        return `Es tuyo. Recógelo en ${p.articulo.salaOrigen.nombre} (${p.articulo.salaOrigen.planta}) antes del ${diaLargo(p.recogidaLimite ?? new Date())}.`;
+        return `Es tuyo. Recógelo en ${p.articulo.salaOrigen.nombre} (${p.articulo.salaOrigen.planta}) hasta el ${diaLargo(p.recogidaLimite ?? plazo.recogidaLimite)} a las ${hora(p.recogidaLimite ?? plazo.recogidaLimite)}.`;
       case "recogida":
         return "Recogido.";
       case "rechazada":

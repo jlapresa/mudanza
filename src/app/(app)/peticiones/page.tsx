@@ -29,7 +29,7 @@ export default async function Peticiones() {
       <h1>Peticiones del equipo</h1>
       <p className="sutil">
         Regla de Quum: mientras el mercadillo está abierto no se asigna nada. Al cerrar ({fecha(plazo.cierre, true)}), los artículos con más
-        peticiones que unidades se sortean y el resto se reparte entre quienes lo pidieron. La tarea diaria lo hace sola la mañana siguiente al cierre.
+        peticiones que unidades se sortean y el resto se reparte entre quienes lo pidieron. Lo hace sola una tarea programada el viernes 18 entre las 17:00 y las 18:00, y si no, la tarea diaria de la mañana siguiente.
       </p>
       {plazo.cerrado && conAbiertas.length > 0 && (
         <form action="/peticiones/sortear" method="post" style={{ margin: "12px 0" }}>

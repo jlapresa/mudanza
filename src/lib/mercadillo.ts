@@ -73,7 +73,7 @@ function barajar<T>(xs: T[]): T[] {
 export async function sortear(articuloId: string, actorId: string | null = null) {
   const plazo = await plazoMercadillo();
   if (!plazo.cerrado) throw new ErrorApi(400, `El sorteo se hace cuando cierra el mercadillo, el ${fecha(plazo.cierre)}.`);
-  const limite = new Date(Date.now() + plazo.recogidaDias * 86400_000);
+  const limite = plazo.recogidaLimite;
 
   const r = await db.$transaction(async (tx) => {
     // Bloquea el artículo para que dos sorteos simultáneos no repartan lo mismo.
@@ -111,7 +111,7 @@ export async function sortear(articuloId: string, actorId: string | null = null)
   if (!r) return { asignadas: 0, rechazadas: 0, sorteo: false };
 
   for (const p of r.ganan)
-    await avisar(p.usuarioId, `${r.hubo ? "Te ha tocado en el sorteo" : "Es para ti"}: «${r.a.nombre}». Recógelo en ${r.a.salaOrigen.nombre} antes del ${fecha(limite)}.`, "/mis-peticiones");
+    await avisar(p.usuarioId, `${r.hubo ? "Te ha tocado en el sorteo" : "Es para ti"}: «${r.a.nombre}». Recógelo en ${r.a.salaOrigen.nombre} hasta el ${fecha(limite, true)}.`, "/mis-peticiones");
   for (const p of r.pierden)
     await avisar(p.usuarioId, `«${r.a.nombre}» se ha sorteado entre ${r.participantes} personas y esta vez no te ha tocado.`, "/mis-peticiones");
   return { asignadas: r.ganan.length, rechazadas: r.pierden.length, sorteo: r.hubo };
@@ -134,12 +134,12 @@ export async function asignar(u: Usuario, articuloId: string, peticionId: string
   const p = await db.peticion.findFirst({ where: { id: peticionId, articuloId, estado: { in: ["abierta", "rechazada"] } }, include: { usuario: true } });
   if (!p) throw new ErrorApi(400, "Esa petición no se puede asignar.");
   if (p.cantidad > (await disponibles(articuloId))) throw new ErrorApi(400, "No quedan unidades suficientes para esa petición.");
-  const limite = new Date(Date.now() + plazo.recogidaDias * 86400_000);
+  const limite = plazo.recogidaLimite;
   await db.$transaction(async (tx) => {
     await tx.peticion.update({ where: { id: p.id }, data: { estado: "asignada", recogidaLimite: limite, cambiadaEn: new Date() } });
     await registrar(tx, { usuarioId: u.id, articuloId, tipo: "asignacion", campo: "peticion", antes: p.estado, despues: `asignada a ${p.usuario.nombre} (${p.cantidad}) · manual` });
   });
-  await avisar(p.usuarioId, `«${a.nombre}» es para ti. Recógelo antes del ${fecha(limite)}.`, "/mis-peticiones");
+  await avisar(p.usuarioId, `«${a.nombre}» es para ti. Recógelo hasta el ${fecha(limite, true)}.`, "/mis-peticiones");
   return { asignadas: 1, rechazadas: 0 };
 }
 
@@ -158,7 +158,7 @@ export async function tareasProgramadas(ahora = new Date()) {
   const hechos: string[] = [];
   if (ahora >= plazo.apertura && ahora <= plazo.cierre && !(await leerAjuste("aviso_apertura"))) {
     const n = await db.articulo.count({ where: enMercadillo });
-    await avisarATodos(`Abre el mercadillo: ${n} artículos que no nos llevamos. Pide lo que quieras antes del ${fecha(plazo.cierre)}; si lo pide más de una persona, se sortea.`, "/mercadillo");
+    await avisarATodos(`Abre el mercadillo: ${n} artículos que no nos llevamos. Pide lo que quieras hasta el ${fecha(plazo.cierre, true)}; si lo pide más de una persona, se sortea.`, "/mercadillo");
     await guardarAjuste("aviso_apertura", ahora.toISOString());
     hechos.push("apertura");
   }
@@ -166,7 +166,7 @@ export async function tareasProgramadas(ahora = new Date()) {
   const diaCierre = plazo.cierre.toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
   const recordatorio = new Date(new Date(`${diaCierre}T00:00:00+01:00`).getTime() - 2 * 86400_000);
   if (ahora >= recordatorio && ahora <= plazo.cierre && !(await leerAjuste("aviso_recordatorio"))) {
-    await avisarATodos(`Quedan dos días de mercadillo: cierra el ${fecha(plazo.cierre)}.`, "/mercadillo");
+    await avisarATodos(`Quedan dos días de mercadillo: cierra el ${fecha(plazo.cierre, true)}.`, "/mercadillo");
     await guardarAjuste("aviso_recordatorio", ahora.toISOString());
     hechos.push("recordatorio");
   }

@@ -36,7 +36,7 @@ export default async function Ajustes({ searchParams }: { searchParams: Promise<
     db.usuario.findMany({ orderBy: [{ rol: "asc" }, { nombre: "asc" }] }),
     leerAjuste("mercadillo_apertura"),
     leerAjuste("mercadillo_cierre"),
-    leerAjuste("recogida_dias"),
+    leerAjuste("recogida_limite"),
   ]);
 
   async function guardarPlazo(fd: FormData) {
@@ -47,7 +47,7 @@ export default async function Ajustes({ searchParams }: { searchParams: Promise<
     const ci = zona(String(fd.get("cierre")));
     await guardarAjuste("mercadillo_apertura", ap);
     await guardarAjuste("mercadillo_cierre", ci);
-    await guardarAjuste("recogida_dias", String(Math.max(1, Number(fd.get("recogida")) || 7)));
+    await guardarAjuste("recogida_limite", zona(String(fd.get("recogida"))));
     await registrar(db, { usuarioId: u.id, tipo: "ajuste", campo: "plazo mercadillo", despues: `${ap} → ${ci}` });
     revalidatePath("/", "layout");
   }
@@ -138,7 +138,7 @@ export default async function Ajustes({ searchParams }: { searchParams: Promise<
         <div className="fila" style={{ alignItems: "flex-end" }}>
           <div className="campo" style={{ flex: 1, minWidth: 200 }}><label htmlFor="apertura">Apertura</label><input id="apertura" name="apertura" type="datetime-local" defaultValue={aLocal(apertura)} required /></div>
           <div className="campo" style={{ flex: 1, minWidth: 200 }}><label htmlFor="cierre">Cierre</label><input id="cierre" name="cierre" type="datetime-local" defaultValue={aLocal(cierre)} required /></div>
-          <div className="campo" style={{ width: 160 }}><label htmlFor="recogida">Días para recoger</label><input id="recogida" name="recogida" type="number" min={1} defaultValue={recogida} /></div>
+          <div className="campo" style={{ flex: 1, minWidth: 200 }}><label htmlFor="recogida">Recogida hasta</label><input id="recogida" name="recogida" type="datetime-local" defaultValue={aLocal(recogida)} required /></div>
         </div>
         <button className="primario">Guardar plazo</button>
         <p className="sutil">El día que abre, todo el mundo recibe un aviso en la app, y otro dos días antes del cierre.</p>

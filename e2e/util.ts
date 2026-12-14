@@ -21,6 +21,9 @@ export async function nuevaSesion(browser: Browser, email: string, nombre: strin
 
 export async function abrirMercadillo() {
   const ahora = Date.now();
+  // Las pruebas fijan sus propios plazos: el cambio de plazos de producción no debe pisarlos.
+  for (const [clave, valor] of [["plazos_version", "2"], ["recogida_limite", new Date(ahora + 12 * 86400_000).toISOString()]])
+    await db.ajuste.upsert({ where: { clave }, create: { clave, valor }, update: { valor } });
   await db.ajuste.upsert({ where: { clave: "mercadillo_apertura" }, create: { clave: "mercadillo_apertura", valor: new Date(ahora - 86400_000).toISOString() }, update: { valor: new Date(ahora - 86400_000).toISOString() } });
   await db.ajuste.upsert({ where: { clave: "mercadillo_cierre" }, create: { clave: "mercadillo_cierre", valor: new Date(ahora + 5 * 86400_000).toISOString() }, update: { valor: new Date(ahora + 5 * 86400_000).toISOString() } });
 }
