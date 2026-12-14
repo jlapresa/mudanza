@@ -4,7 +4,7 @@ Aplicación web para decidir el destino de cada mueble de la oficina actual ante
 
 ## Pila
 
-Next.js 15 con TypeScript, PostgreSQL (Neon) con Prisma, y Auth.js con acceso por enlace personal. Las fotos y las copias se guardan en Vercel Blob con acceso privado y solo se sirven con la sesión iniciada. La app no envía correo: los avisos aparecen en la campana de la cabecera. Los PDF se generan con pdfkit, los Excel con exceljs y los QR con qrcode. La app se instala en el móvil como aplicación web, y los cambios hechos sin conexión se guardan en una cola local (IndexedDB) que se envía al recuperar la conexión.
+Next.js 15 con TypeScript, PostgreSQL (Neon) con Prisma, y Auth.js con acceso por enlace personal. Las fotos y las copias se guardan en Vercel Blob con acceso privado y solo se sirven con la sesión iniciada, salvo las de los artículos del mercadillo. La app no envía correo: los avisos aparecen en la campana de la cabecera. Los PDF se generan con pdfkit, los Excel con exceljs y los QR con qrcode. La app se instala en el móvil como aplicación web, y los cambios hechos sin conexión se guardan en una cola local (IndexedDB) que se envía al recuperar la conexión.
 
 ## Acceso
 
@@ -22,7 +22,7 @@ El correo que se escribe al registrarse no se verifica. Para el rol de equipo el
 |---|---|
 | Responsable | Todo, incluidos asignar peticiones, fijar el plazo, cambiar zonas, importar y gestionar personas y enlaces |
 | Colaborador | Editar fichas, subir fotos y decidir |
-| Equipo | Ver el mercadillo, pedir, retirar sus peticiones y ver su estado |
+| Equipo | Pedir en el mercadillo, retirar sus peticiones y ver su estado. Se crea al pedir por primera vez |
 
 ## Publicar en Vercel
 
@@ -73,7 +73,13 @@ Todo entra como pendiente, con códigos de QM-0001 a QM-0112 en el orden del doc
 
 ## Mercadillo
 
-Abre y cierra en las fechas de Ajustes (por defecto, del 10 al 16 de diciembre de 2026). La asignación sigue la regla de Quum, por orden de llegada, con un botón por artículo y otro para todo. El responsable puede asignar también a una persona concreta. Al asignar, el resto de peticiones del artículo pasan a «no asignada» y cada persona recibe un aviso en la app.
+Es la única parte pública de la web: `/mercadillo`, la ficha de cada artículo (`/mercadillo/QM-0001`) y `/mis-peticiones` se ven sin sesión. El resto, incluida la página de peticiones del responsable, exige entrar con enlace. Sin sesión solo se sirven las fotos de los artículos que están en el mercadillo, y el QR de una etiqueta lleva a la ficha pública si el artículo está en él.
+
+Para pedir hay que escribir nombre y correo de Quum. La primera vez se crea una cuenta del equipo, se queda abierta en ese navegador y se enseña el enlace personal para entrar desde otro dispositivo. Un correo que ya existe no se puede volver a usar sin su enlace. Como la app no envía correos, no puede comprobar que el correo sea de quien lo escribe.
+
+Abre y cierra en las fechas de Ajustes (por defecto, del 10 al 16 de diciembre de 2026). Mientras está abierto no se asigna nada. Al cerrar, la tarea diaria reparte cada artículo pedido: si hay unidades para todas las peticiones, se asignan todas; si no, se sortea el orden entre quienes lo pidieron (con el generador aleatorio criptográfico) y se asigna en ese orden mientras queden unidades. El resultado queda en el historial del artículo con el orden del sorteo, y cada persona recibe un aviso. El responsable puede hacer el sorteo antes de que pase la tarea, desde Peticiones, y después dárselo a mano a otra persona si alguien no lo recoge.
+
+El diseño del mercadillo está en `src/app/(mercadillo)/mercadillo.css`: tipografía Archivo con su eje de anchura y pegatinas redondas de color por estado (amarilla, libre o con una petición; rosa, se sorteará; verde, es tuyo).
 
 ## Pruebas
 

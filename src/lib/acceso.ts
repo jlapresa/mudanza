@@ -95,3 +95,19 @@ export async function darAcceso(email: string, nombre: string, rol: Rol) {
   if (ya) return db.usuario.update({ where: { id: ya.id }, data: { rol, nombre: nombre.trim() ? n : ya.nombre, tokenAcceso: ya.tokenAcceso ?? nuevoToken() } });
   return db.usuario.create({ data: { email: e, nombre: n, rol, tokenAcceso: nuevoToken() } });
 }
+
+/**
+ * Alta desde el mercadillo público: basta con nombre y correo de Quum.
+ * No se puede comprobar que el correo sea de quien lo escribe (la app no envía correos);
+ * por eso un correo que ya tiene cuenta no se puede volver a usar sin su enlace personal.
+ */
+export async function registrarEnMercadillo(emailBruto: string, nombreBruto: string) {
+  const email = emailBruto.trim().toLowerCase();
+  if (!emailPermitido(email)) return `Usa tu correo de Quum (…@${dominio()}).`;
+  if (nombreBruto.trim().length < 2) return "Escribe tu nombre y apellido.";
+  if (responsablesIniciales().includes(email) || (await db.usuario.findUnique({ where: { email } })))
+    return "Ese correo ya ha pedido algo antes. Abre el mercadillo con tu enlace personal, el que te dimos al pedir la primera vez. Si lo has perdido, pídeselo a quien organiza la mudanza.";
+  return db.usuario.create({
+    data: { email, nombre: nombreBruto.trim().slice(0, 80), rol: "equipo", tokenAcceso: nuevoToken(), ultimoAcceso: new Date() },
+  });
+}

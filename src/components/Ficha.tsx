@@ -267,8 +267,8 @@ export default function Ficha({ a, zonas, editar, responsable, anterior, siguien
             ))}
           </ul>
           {responsable && abiertas.length > 0 && (
-            <button type="button" className="primario" style={{ marginTop: 8 }} onClick={() => accion(`/api/articulos/${a.id}/asignar`, {}, "Asignado por orden de llegada.")}>
-              Asignar por orden de llegada
+            <button type="button" className="primario" style={{ marginTop: 8 }} onClick={() => accion(`/api/articulos/${a.id}/asignar`, {}, "Reparto hecho. Si había más peticiones que unidades, se ha sorteado.")}>
+              Sortear ahora
             </button>
           )}
         </section>

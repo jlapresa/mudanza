@@ -94,52 +94,109 @@ test("3. Una línea de 6 unidades se divide en 4 que se llevan y 2 al mercadillo
   ]);
 });
 
-test("4 y 5. El equipo ve solo el mercadillo; tres piden lo mismo, se asigna por orden y los otros dos reciben el rechazo", async ({ page, browser }) => {
+test("4 y 5. El mercadillo es público; tres personas piden lo mismo con su correo de Quum y al cerrar se sortea", async ({ page, browser }) => {
   await abrirMercadillo();
   await entrar(page, "javier@quum.com", "Javier", "responsable");
   const silla = await db.articulo.findFirstOrThrow({ where: { nombre: "Silla blanca polipiel Reyes" } });
+  expect(silla.cantidad).toBe(1);
   await page.goto(`/a/${silla.codigo}`);
   await page.getByRole("button", { name: "No se lleva", exact: true }).click();
   await page.getByRole("button", { name: "Ofrecer al equipo" }).click();
   await expect(page.getByText("Guardado: no se lleva · Ofrecer al equipo.")).toBeVisible();
 
-  const personas = [["ana@quum.com", "Ana"], ["luis@quum.com", "Luis"], ["marta@quum.com", "Marta"]] as const;
+  const movil = () => browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+  const personas = [["ana@quum.com", "Ana Gil"], ["luis@quum.com", "Luis Mora"], ["marta@quum.com", "Marta Sanz"]] as const;
+  const contextos = [];
   for (const [email, nombre] of personas) {
-    const { ctx, page: p } = await nuevaSesion(browser, email, nombre, "equipo");
+    const ctx = await movil();
+    const p = await ctx.newPage();
+    // Sin sesión: el mercadillo se ve; el resto de la web, no.
+    await p.goto("/mercadillo");
     await expect(p).toHaveURL(/\/mercadillo$/);
-    const nav = p.getByRole("navigation", { name: "Principal" });
-    await expect(nav.getByRole("link")).toHaveText(["Mercadillo", "Mis peticiones"]);
+    await expect(p.getByRole("heading", { level: 1 })).toContainText("¿Te lo llevas tú?");
+    await p.getByRole("button", { name: `Lo quiero: ${silla.nombre}` }).click();
+    const d = p.getByRole("dialog");
+    if (nombre === "Ana Gil") {
+      await d.getByLabel("Nombre y apellido").fill(nombre);
+      await d.getByLabel("Correo de Quum").fill("ana@gmail.com");
+      await d.getByRole("button", { name: "Pedirlo" }).click();
+      await expect(d.getByText("Usa tu correo de Quum")).toBeVisible();
+    }
+    await d.getByLabel("Nombre y apellido").fill(nombre);
+    await d.getByLabel("Correo de Quum").fill(email);
+    await d.getByLabel("Comentario para quien organiza (opcional)").fill(`Para casa de ${nombre}`);
+    await d.getByRole("button", { name: "Pedirlo" }).click();
+    await expect(p.getByRole("heading", { name: "Lo tienes pedido" })).toBeVisible();
+    const u = await db.usuario.findUniqueOrThrow({ where: { email } });
+    expect(u.rol).toBe("equipo");
+    await expect(p.getByRole("dialog").getByText(`/acceso/${u.tokenAcceso}`)).toBeVisible();
+    await p.getByRole("button", { name: "Seguir mirando" }).click();
+    await expect(p.locator(`#${silla.codigo}`).getByText("Lo has pedido.")).toBeVisible();
+    // Con la cuenta del mercadillo tampoco se entra en el inventario.
     await p.goto("/salas");
     await expect(p).toHaveURL(/\/mercadillo$/);
     const r = await p.request.post(`/api/articulos/${silla.id}/decision`, { data: { decision: "pendiente" } });
     expect(r.status()).toBe(403);
-
-    await p.getByRole("button", { name: `Lo quiero: ${silla.nombre}` }).click();
-    await p.getByLabel("Comentario (opcional)").fill(`Para casa de ${nombre}`);
-    await p.getByRole("button", { name: "Pedirlo" }).click();
-    await expect(p.getByText("Lo has pedido (1).")).toBeVisible();
-    await ctx.close();
-    await new Promise((r) => setTimeout(r, 50));
+    contextos.push({ ctx, p, nombre });
   }
 
+  // Nadie puede pedir en nombre de un correo que ya ha pedido.
+  const cIntruso = await movil();
+  const intruso = await cIntruso.newPage();
+  await intruso.goto(`/mercadillo/${silla.codigo}`);
+  await expect(intruso.getByRole("img", { name: /3 personas lo quieren, se sorteará/ })).toBeVisible();
+  await intruso.getByRole("button", { name: `Lo quiero: ${silla.nombre}` }).click();
+  const di = intruso.getByRole("dialog");
+  await di.getByLabel("Nombre y apellido").fill("Otra Persona");
+  await di.getByLabel("Correo de Quum").fill("ana@quum.com");
+  await di.getByRole("button", { name: "Pedirlo" }).click();
+  await expect(intruso.getByText("Ese correo ya ha pedido algo antes")).toBeVisible();
+  // Sin sesión no se ve el inventario ni las fotos de lo que no está en el mercadillo; el QR lleva a la ficha pública.
+  await intruso.goto("/salas");
+  await expect(intruso).toHaveURL(/entrar/);
+  await intruso.goto("/peticiones");
+  await expect(intruso).toHaveURL(/entrar/);
+  await intruso.goto(`/a/${silla.codigo}`);
+  await expect(intruso).toHaveURL(new RegExp(`/mercadillo/${silla.codigo}$`));
+  const fotoPrivada = await db.foto.findFirst({ where: { articulo: { decision: "llevar" } } });
+  if (fotoPrivada) expect((await intruso.request.get(`/api/fotos/${fotoPrivada.id}`)).status()).toBe(404);
+  await cIntruso.close();
+
+  // Mientras está abierto no se asigna nada.
   await page.goto("/peticiones");
-  await page.getByRole("button", { name: "Asignar por orden de llegada" }).first().click();
-  await expect(page.getByText("Asignadas, por recoger (1)")).toBeVisible();
+  await expect(page.getByText("Se sortea: piden 3 y hay 1.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hacer el sorteo ahora" })).toHaveCount(0);
+  expect((await page.request.post(`/api/articulos/${silla.id}/asignar`, { data: {} })).status()).toBe(400);
 
-  const ps = await db.peticion.findMany({ where: { articuloId: silla.id }, include: { usuario: true }, orderBy: { creadaEn: "asc" } });
-  expect(ps.map((p) => [p.usuario.nombre, p.estado])).toEqual([["Ana", "asignada"], ["Luis", "rechazada"], ["Marta", "rechazada"]]);
+  // Cierra el plazo y la tarea diaria hace el sorteo.
+  await db.ajuste.update({ where: { clave: "mercadillo_cierre" }, data: { valor: new Date(Date.now() - 1000).toISOString() } });
+  const cron = await (await page.request.get("/api/cron", { headers: { authorization: "Bearer dev-cron" } })).json();
+  expect(cron.avisos.some((a: string) => a.startsWith("sorteo"))).toBe(true);
 
+  const ps = await db.peticion.findMany({ where: { articuloId: silla.id }, include: { usuario: true } });
+  const gana = ps.filter((p) => p.estado === "asignada");
+  expect(gana).toHaveLength(1);
+  expect(ps.filter((p) => p.estado === "rechazada")).toHaveLength(2);
+  const ev = await db.evento.findFirstOrThrow({ where: { articuloId: silla.id, campo: "sorteo" } });
+  expect(ev.valorNuevo).toContain("Sorteo entre 3");
+  expect(ev.valorNuevo).toContain(`${gana[0].usuario.nombre} (1) gana`);
   const avisos = await db.aviso.findMany({ where: { usuario: { email: { in: personas.map((p) => p[0]) } } }, include: { usuario: true } });
-  expect(avisos.find((a) => a.usuario.nombre === "Ana")?.texto).toContain("es para ti");
-  expect(avisos.filter((a) => a.texto.includes("otra persona")).map((a) => a.usuario.nombre).sort()).toEqual(["Luis", "Marta"]);
+  expect(avisos.filter((a) => a.texto.startsWith("Te ha tocado en el sorteo")).map((a) => a.usuario.nombre)).toEqual([gana[0].usuario.nombre]);
+  expect(avisos.filter((a) => a.texto.includes("no te ha tocado"))).toHaveLength(2);
+  // Repetir la tarea no vuelve a sortear.
+  await page.request.get("/api/cron", { headers: { authorization: "Bearer dev-cron" } });
+  expect(await db.evento.count({ where: { articuloId: silla.id, campo: "sorteo" } })).toBe(1);
 
-  // Ana entra y ve el aviso y su petición asignada.
-  const { ctx, page: ana } = await nuevaSesion(browser, "ana@quum.com", "Ana", "equipo");
-  await ana.goto("/avisos");
-  await expect(ana.getByText(`«${silla.nombre}» es para ti`)).toBeVisible();
-  await ana.goto("/mis-peticiones");
-  await expect(ana.getByText("Asignada")).toBeVisible();
-  await ctx.close();
+  // Cada persona ve su resultado en Mis peticiones.
+  for (const { ctx, p, nombre } of contextos) {
+    await p.goto("/mis-peticiones");
+    if (nombre === gana[0].usuario.nombre) await expect(p.getByText(/Es tuyo\. Recógelo en/)).toBeVisible();
+    else await expect(p.getByText("Se sorteó y esta vez no te ha tocado.")).toBeVisible();
+    await ctx.close();
+  }
+  await page.goto("/peticiones");
+  await expect(page.getByText("Sorteo entre 3")).toBeVisible();
+  await abrirMercadillo();
 });
 
 test("6. Las etiquetas llevan un QR que abre la ficha correcta", async ({ page }) => {
@@ -201,8 +258,9 @@ test("8. Cada cambio queda en el historial con usuario y fecha", async ({ page }
   expect(tipos).toContain("cambio:decision");
   expect(tipos).toContain("cambio:salida");
   expect(tipos.filter((t) => t === "peticion:nueva")).toHaveLength(3);
-  expect(tipos.filter((t) => t === "asignacion:peticion")).toHaveLength(3);
-  for (const e of ev.filter((e) => e.tipo !== "importacion")) {
+  expect(tipos.filter((t) => t === "asignacion:sorteo")).toHaveLength(1);
+  // El sorteo lo hace la tarea diaria: no tiene usuario y aparece como «Sistema».
+  for (const e of ev.filter((e) => e.tipo !== "importacion" && e.campo !== "sorteo")) {
     expect(e.usuario?.nombre).toBeTruthy();
     expect(e.creadoEn).toBeInstanceOf(Date);
   }

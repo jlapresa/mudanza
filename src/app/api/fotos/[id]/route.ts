@@ -1,13 +1,17 @@
-import { manejar, apiUsuario, ErrorApi } from "@/lib/sesion";
+import { manejar, apiUsuario, ErrorApi, usuarioActual, puedeEditar } from "@/lib/sesion";
+import { enMercadillo } from "@/lib/mercadillo";
 import { db } from "@/lib/db";
 import { leer } from "@/lib/almacen";
 import { registrar } from "@/lib/historial";
 
 export const GET = manejar(async (req, { params }) => {
-  await apiUsuario("sesion");
+  const u = await usuarioActual();
   const { id } = await params;
-  const f = await db.foto.findUnique({ where: { id } });
+  const f = await db.foto.findUnique({ where: { id }, include: { articulo: { select: { decision: true, salida: true } } } });
   if (!f) throw new ErrorApi(404, "Foto no encontrada.");
+  // Fuera del inventario solo se ven las fotos de lo que está en el mercadillo.
+  const publica = f.articulo.decision === enMercadillo.decision && f.articulo.salida === enMercadillo.salida;
+  if (!puedeEditar(u) && !publica) throw new ErrorApi(404, "Foto no encontrada.");
   const mini = new URL(req.url).searchParams.has("mini");
   const datos = await leer(mini ? f.claveMini : f.clave);
   if (!datos) throw new ErrorApi(404, "Foto no encontrada.");
