@@ -1,22 +1,23 @@
 /* Mercadillo público.
    Idea: las pegatinas redondas de color que se ponen a los muebles en una mudanza, sobre una banda
-   violeta eléctrica y fondo blanco. Las pegatinas se pegan en el borde entre la banda y la página.
+   azul de Quum (#1634EF) y fondo blanco. Las pegatinas se pegan en el borde entre la banda y la página.
    Tipografía: Archivo, jugando con su eje de anchura (expandida en titulares, estrecha en códigos). */
 
 .mc {
   --pared: #ffffff;
-  --papel: #f3f1ff;
-  --tinta: #1a1446;
-  --grafito: #5d5880;
-  --linea: #e1ddf6;
-  --violeta: #4f3bff;
-  --sobre-violeta: #ffffff;
+  --papel: #f0f3ff;
+  --tinta: #0e1847;
+  --grafito: #56607f;
+  --linea: #dce2f5;
+  --azul: #1634ef;
+  --azul-texto: #1634ef;
+  --sobre-azul: #ffffff;
   --amarillo: #ffd60a;
   --rosa: #ff4f8b;
   --verde: #2ec27e;
   --gris: #c3c8d2;
   --sobre-pegatina: #1c2340;
-  --foco: #3a5bd9;
+  --foco: #1634ef;
   --ancho: 1240px;
 
   min-height: 100vh;
@@ -33,18 +34,18 @@
 }
 @media (prefers-color-scheme: dark) {
   .mc {
-    --pared: #110e24;
-    --papel: #1c1838;
-    --tinta: #f1efff;
-    --grafito: #aaa5cc;
-    --linea: #2e2950;
-    --violeta: #5b48ff;
-    --gris: #5d5880;
-    --foco: #b3a8ff;
+    --pared: #0b1024;
+    --papel: #161d3a;
+    --tinta: #eef1ff;
+    --grafito: #a3acc8;
+    --linea: #283256;
+    --azul-texto: #9fb0ff;
+    --gris: #56607f;
+    --foco: #9fb0ff;
   }
 }
 body:has(.mc) { background: #ffffff; }
-@media (prefers-color-scheme: dark) { body:has(.mc) { background: #110e24; } }
+@media (prefers-color-scheme: dark) { body:has(.mc) { background: #0b1024; } }
 
 .mc a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px; }
 .mc :focus-visible { outline: 3px solid var(--foco); outline-offset: 3px; border-radius: 4px; }
@@ -55,7 +56,7 @@ body:has(.mc) { background: #ffffff; }
 .mc .mc-main { flex: 1; padding-top: 0; padding-bottom: 64px; }
 
 /* Barra */
-.mc-barra { background: var(--violeta); color: var(--sobre-violeta); }
+.mc-barra { background: var(--azul); color: var(--sobre-azul); }
 .mc-barra :focus-visible { outline-color: var(--amarillo); }
 .mc-barra-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; }
 .mc .mc-marca { font-weight: 800; font-stretch: 125%; letter-spacing: -.01em; text-decoration: none; font-size: 1.0625rem; }
@@ -73,7 +74,7 @@ body:has(.mc) { background: #ffffff; }
 
 /* Portada */
 .mc-portada {
-  position: relative; background: var(--violeta); color: var(--sobre-violeta);
+  position: relative; background: var(--azul); color: var(--sobre-azul);
   margin-inline: calc(50% - 50vw - 1px); padding: 40px calc(50vw - 50% + 1px) 56px; margin-bottom: 32px;
 }
 .mc-portada > * { max-width: 980px; }
@@ -142,7 +143,7 @@ body:has(.mc) { background: #ffffff; }
   padding: 0 14px; border: 1px solid var(--linea); border-radius: 999px; font-weight: 500; font-size: .9375rem;
 }
 .mc-filtros a span { color: var(--grafito); font-variant-numeric: tabular-nums; font-size: .8125rem; }
-.mc .mc-filtros a[aria-current="page"] { background: var(--violeta); border-color: var(--violeta); color: var(--sobre-violeta); }
+.mc .mc-filtros a[aria-current="page"] { background: var(--azul); border-color: var(--azul); color: var(--sobre-azul); }
 .mc-filtros a[aria-current="page"] span { color: inherit; opacity: .7; }
 .mc-leyenda { display: flex; gap: 10px; align-items: center; color: var(--grafito); font-size: .875rem; margin: -4px 0 20px; }
 .mc-punto { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--rosa); }
@@ -210,14 +211,14 @@ body:has(.mc) { background: #ffffff; }
 /* Botones y estados */
 .mc .mc-boton {
   font: inherit; font-weight: 700; min-height: 48px; padding: 0 22px; border-radius: 6px; width: 100%;
-  border: 0; background: var(--violeta); color: var(--sobre-violeta); cursor: pointer;
+  border: 0; background: var(--azul); color: var(--sobre-azul); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
   transition: transform .12s ease-out, background-color .15s;
 }
-.mc .mc-boton:hover { background: color-mix(in srgb, var(--violeta) 86%, #000); }
+.mc .mc-boton:hover { background: color-mix(in srgb, var(--azul) 86%, #000); }
 .mc .mc-boton:active { transform: scale(.98); }
 .mc .mc-boton:disabled { opacity: .55; cursor: progress; }
-.mc .mc-boton-claro, .mc .mc-boton-claro:hover { background: transparent; color: var(--violeta); border: 1.5px solid var(--violeta); }
+.mc .mc-boton-claro, .mc .mc-boton-claro:hover { background: transparent; color: var(--azul-texto); border: 1.5px solid var(--azul-texto); }
 .mc .mc-boton-texto, .mc .mc-boton-texto:hover {
   background: transparent; color: var(--tinta); width: auto; padding: 0 2px; min-height: 44px;
   text-decoration: underline; text-underline-offset: .18em; font-weight: 500;
@@ -239,7 +240,7 @@ body:has(.mc) { background: #ffffff; }
   background: var(--pared); color: var(--tinta); border-radius: 10px; font-family: inherit;
   box-shadow: 0 24px 60px -12px rgb(10 14 30 / .45);
 }
-.mc-dialogo::backdrop { background: rgb(26 20 70 / .6); }
+.mc-dialogo::backdrop { background: rgb(14 24 71 / .6); }
 @media (max-width: 560px) {
   .mc-dialogo { margin: auto 0 0; width: 100%; max-width: none; border-radius: 14px 14px 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
 }
