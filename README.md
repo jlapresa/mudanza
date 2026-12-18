@@ -71,6 +71,10 @@ Se hace desde Ajustes o con `npm run importar -- archivo.docx` (añade `--vista-
 
 Todo entra como pendiente, con códigos de QM-0001 a QM-0112 en el orden del documento. Las líneas sin cantidad entran como un lote de 1 y las medidas dudosas llevan una nota para revisarlas. El texto original de cada línea se conserva en `campos_originales`.
 
+## Inventario por sala
+
+En Listas, «Inventario por sala» genera un PDF para imprimir con todas las salas, cada artículo con su foto principal si la tiene y qué pasa con él: se lleva y a qué zona, no se lleva y por qué salida (en el mercadillo, para quién), o pendiente. Desde cada sala, «Imprimir esta sala» genera el mismo PDF solo con esa sala (`/api/exportar/salas.pdf?sala=<id>`).
+
 ## Mercadillo
 
 Es la única parte pública de la web: `/mercadillo`, la ficha de cada artículo (`/mercadillo/QM-0001`) y `/mis-peticiones` se ven sin sesión. El resto, incluida la página de peticiones del responsable, exige entrar con enlace. Sin sesión solo se sirven las fotos de los artículos que están en el mercadillo, y el QR de una etiqueta lleva a la ficha pública si el artículo está en él.

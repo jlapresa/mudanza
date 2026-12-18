@@ -14,6 +14,7 @@ export default async function Exportar() {
     <div style={{ maxWidth: 720 }}>
       <h1>Listas y exportaciones</h1>
       <ul className="lista">
+        {fila("Inventario por sala", "Para imprimir: cada sala con todo lo que tiene, su foto si la hay y qué pasa con cada cosa (se lleva y adónde, no se lleva y por qué salida, o pendiente).", [["/api/exportar/salas.pdf", "PDF"]])}
         {fila("Lista para la mudanza", "Lo que se lleva, agrupado por zona de destino, con foto, código, medidas y sala de origen.", [["/api/exportar/mudanza.pdf", "PDF"], ["/api/exportar/mudanza.xlsx", "Excel"]])}
         <li>
           <b>Etiquetas</b>

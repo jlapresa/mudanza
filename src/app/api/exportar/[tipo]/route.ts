@@ -1,9 +1,12 @@
 import { manejar, apiUsuario, ErrorApi } from "@/lib/sesion";
-import { excelCompleto, excelGrupos, grupoMudanza, grupoSalidas, pdfGrupos } from "@/lib/exportar";
+import { excelCompleto, excelGrupos, grupoMudanza, grupoSalidas, pdfGrupos, pdfPorSala } from "@/lib/exportar";
+
+// Los PDF con fotos de todo el inventario tardan unos segundos.
+export const maxDuration = 60;
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-export const GET = manejar(async (_req, { params }) => {
+export const GET = manejar(async (req, { params }) => {
   await apiUsuario("inventario");
   const { tipo } = await params;
   const hoy = new Date().toISOString().slice(0, 10);
@@ -19,6 +22,11 @@ export const GET = manejar(async (_req, { params }) => {
       mime = "application/pdf"; nombre = `salidas-quum-${hoy}.pdf`; break;
     case "salidas.xlsx":
       datos = await excelGrupos("Salidas", await grupoSalidas(), true); mime = XLSX; nombre = `salidas-quum-${hoy}.xlsx`; break;
+    case "salas.pdf": {
+      const sala = new URL(req.url).searchParams.get("sala") || undefined;
+      datos = await pdfPorSala(sala);
+      mime = "application/pdf"; nombre = `${sala ? "sala" : "inventario-por-sala"}-quum-${hoy}.pdf`; break;
+    }
     case "completo.xlsx":
       datos = await excelCompleto(); mime = XLSX; nombre = `inventario-completo-quum-${hoy}.xlsx`; break;
     default:

@@ -136,3 +136,155 @@ export async function pdfGrupos(titulo: string, subtitulo: string, grupos: { tit
   doc.end();
   return fin;
 }
+
+// ---------------------------------------------------------------------------
+// Inventario por sala: cada sala con todo lo que tiene y qué pasa con cada cosa.
+
+const AZUL = "#1634EF";
+const TINTA = "#0E1847";
+const GRIS = "#56607F";
+const LINEA = "#DCE2F5";
+const ETIQUETA = {
+  llevar: { fondo: "#DCF2E5", texto: "#146C43" },
+  no_llevar: { fondo: "#FBE8CF", texto: "#8A4B00" },
+  pendiente: { fondo: "#E6E3DC", texto: "#4A4842" },
+} as const;
+
+type ArticuloSala = Awaited<ReturnType<typeof articulosPorSala>>[number]["articulos"][number];
+
+async function articulosPorSala(salaId?: string) {
+  return db.salaOrigen.findMany({
+    where: salaId ? { id: salaId } : {},
+    orderBy: { orden: "asc" },
+    include: {
+      articulos: {
+        orderBy: [{ posicion: "asc" }, { codigo: "asc" }],
+        include: {
+          zonaDestino: true,
+          padre: { select: { codigo: true } },
+          fotos: { where: { principal: true }, take: 1 },
+          peticiones: { where: { estado: { in: ["abierta", "asignada", "recogida"] } }, include: { usuario: { select: { nombre: true } } } },
+        },
+      },
+    },
+  });
+}
+
+/** Qué pasa con el artículo, en una línea corta y otra de detalle. */
+function destino(a: ArticuloSala): { titulo: string; detalle: string | null } {
+  if (a.decision === "llevar") return { titulo: "Se lleva", detalle: a.zonaDestino ? `A ${a.zonaDestino.nombre}` : "Sin zona de destino" };
+  if (a.decision === "pendiente") return { titulo: "Pendiente", detalle: null };
+  const salida = a.salida ? SALIDA[a.salida] : "Sin salida";
+  if (a.salida !== "ofrecer_equipo") return { titulo: "No se lleva", detalle: salida };
+  const para = a.peticiones.filter((p) => p.estado !== "abierta");
+  const abiertas = a.peticiones.filter((p) => p.estado === "abierta").length;
+  const detalle = para.length
+    ? `Mercadillo. Para ${para.map((p) => `${p.usuario.nombre}${a.cantidad > 1 ? ` (${p.cantidad})` : ""}${p.estado === "recogida" ? ", ya recogido" : ""}`).join("; ")}`
+    : abiertas
+      ? `Mercadillo. ${abiertas} ${abiertas === 1 ? "petición" : "peticiones"}, pendiente de sorteo`
+      : "Mercadillo. Nadie lo ha pedido";
+  return { titulo: "No se lleva", detalle };
+}
+
+export async function pdfPorSala(salaId?: string) {
+  const salas = (await articulosPorSala(salaId)).filter((s) => s.articulos.length);
+  const doc = new PDFDocument({ size: "A4", margins: { top: 40, bottom: 48, left: 40, right: 40 }, bufferPages: true, info: { Title: "Inventario por sala" } });
+  const partes: Buffer[] = [];
+  doc.on("data", (c) => partes.push(c));
+  const fin = new Promise<Buffer>((ok) => doc.on("end", () => ok(Buffer.concat(partes))));
+  const X = 40;
+  const W = doc.page.width - 80;
+  const ABAJO = doc.page.height - 48;
+  const FOTO_W = 92;
+  const FOTO_H = 69;
+  const FILA = FOTO_H + 12;
+  const todos = salas.flatMap((s) => s.articulos);
+  // Las fotos se leen antes, de ocho en ocho: en producción vienen del almacenamiento de Vercel.
+  const fotos = new Map<string, Buffer | null>();
+  const claves = todos.flatMap((a) => (a.fotos[0] ? [a.fotos[0].claveMini] : []));
+  for (let i = 0; i < claves.length; i += 8)
+    await Promise.all(claves.slice(i, i + 8).map(async (c) => fotos.set(c, await leer(c).catch(() => null))));
+  const cuenta = (as: ArticuloSala[], d: string) => as.filter((a) => a.decision === d).length;
+
+  // Portada breve
+  doc.font("Helvetica-Bold").fontSize(22).fillColor(TINTA).text(salaId && salas[0] ? salas[0].nombre : "Inventario por sala", X, 40);
+  doc.font("Helvetica").fontSize(10).fillColor(GRIS)
+    .text(`Mudanza Quum. ${todos.length} líneas en ${salas.length} ${salas.length === 1 ? "sala" : "salas"}: ${cuenta(todos, "llevar")} se llevan, ${cuenta(todos, "no_llevar")} no se llevan y ${cuenta(todos, "pendiente")} están pendientes. Estado a ${fecha(new Date(), true)}.`, X, doc.y + 4, { width: W });
+  doc.moveDown(0.6);
+
+  for (const s of salas) {
+    // La cabecera de la sala no se queda sola al pie de la página.
+    if (doc.y + 38 + FILA > ABAJO) doc.addPage();
+    else if (doc.y > 120) doc.y += 10;
+    const y0 = doc.y;
+    doc.rect(X, y0, W, 30).fill(AZUL);
+    doc.font("Helvetica-Bold").fontSize(13).fillColor("#FFFFFF").text(s.nombre, X + 12, y0 + 9, { width: W * 0.6, lineBreak: false, ellipsis: true });
+    doc.font("Helvetica").fontSize(9).fillColor("#FFFFFF")
+      .text(`${s.planta}  |  ${s.articulos.length} ${s.articulos.length === 1 ? "línea" : "líneas"}: ${cuenta(s.articulos, "llevar")} se llevan, ${cuenta(s.articulos, "no_llevar")} no, ${cuenta(s.articulos, "pendiente")} pendientes`,
+        X + W * 0.4, y0 + 11, { width: W * 0.6 - 12, align: "right", lineBreak: false });
+    doc.y = y0 + 38;
+
+    for (const a of s.articulos) {
+      if (doc.y + FILA > ABAJO) {
+        doc.addPage();
+        doc.font("Helvetica-Bold").fontSize(9).fillColor(GRIS).text(`${s.nombre} (continúa)`, X, 40);
+        doc.y = 56;
+      }
+      const y = doc.y;
+      // Foto o hueco
+      const img = a.fotos[0] ? fotos.get(a.fotos[0].claveMini) ?? null : null;
+      let puesta = false;
+      if (img) {
+        try {
+          doc.save().rect(X, y, FOTO_W, FOTO_H).clip();
+          doc.image(img, X, y, { cover: [FOTO_W, FOTO_H], align: "center", valign: "center" });
+          doc.restore();
+          puesta = true;
+        } catch { doc.restore(); }
+      }
+      if (!puesta) {
+        doc.rect(X, y, FOTO_W, FOTO_H).fill("#F0F3FF");
+        doc.font("Helvetica").fontSize(8).fillColor(GRIS).text("Sin foto", X, y + FOTO_H / 2 - 4, { width: FOTO_W, align: "center" });
+      }
+
+      // Etiqueta de decisión, a la derecha
+      const d = destino(a);
+      const col = ETIQUETA[a.decision];
+      doc.font("Helvetica-Bold").fontSize(9);
+      const ew = doc.widthOfString(d.titulo) + 16;
+      doc.roundedRect(X + W - ew, y, ew, 18, 9).fill(col.fondo);
+      doc.fillColor(col.texto).text(d.titulo, X + W - ew, y + 5, { width: ew, align: "center", lineBreak: false });
+
+      // Texto
+      const tx = X + FOTO_W + 14;
+      const tw = W - FOTO_W - 14 - ew - 10;
+      doc.font("Helvetica-Bold").fontSize(9).fillColor(GRIS).text(a.codigo, tx, y, { width: tw, lineBreak: false });
+      doc.font("Helvetica-Bold").fontSize(12).fillColor(TINTA).text(a.nombre, tx, y + 12, { width: tw, height: 30, ellipsis: true });
+      const datos = [
+        `${a.cantidad} ${a.cantidad === 1 ? "unidad" : "unidades"}`,
+        a.medidas,
+        a.estado ? `Estado ${ESTADO[a.estado].toLowerCase()}` : null,
+        a.padre ? `Separado de ${a.padre.codigo}` : null,
+      ].filter(Boolean).join("   ");
+      doc.font("Helvetica").fontSize(9).fillColor(GRIS).text(datos, tx, doc.y + 2, { width: W - FOTO_W - 14, lineBreak: false, ellipsis: true });
+      if (d.detalle) doc.font("Helvetica-Bold").fontSize(10).fillColor(col.texto).text(d.detalle, tx, doc.y + 4, { width: W - FOTO_W - 14, height: 26, ellipsis: true });
+      if (a.notasDecision) doc.font("Helvetica-Oblique").fontSize(9).fillColor(GRIS).text(a.notasDecision, tx, doc.y + 2, { width: W - FOTO_W - 14, height: 22, ellipsis: true });
+
+      doc.y = Math.max(doc.y, y + FOTO_H) + 6;
+      doc.moveTo(X, doc.y - 4).lineTo(X + W, doc.y - 4).lineWidth(0.5).strokeColor(LINEA).stroke();
+    }
+  }
+  if (!salas.length) doc.font("Helvetica").fontSize(12).fillColor(TINTA).text("No hay artículos todavía.");
+
+  // Pie con número de página
+  const rango = doc.bufferedPageRange();
+  for (let i = 0; i < rango.count; i++) {
+    doc.switchToPage(rango.start + i);
+    // Sin margen inferior para que el pie no provoque una página nueva.
+    doc.page.margins.bottom = 0;
+    doc.font("Helvetica").fontSize(8).fillColor(GRIS)
+      .text(`Mudanza Quum. Inventario por sala. Página ${i + 1} de ${rango.count}`, X, doc.page.height - 32, { width: W, align: "center", lineBreak: false });
+  }
+  doc.end();
+  return fin;
+}

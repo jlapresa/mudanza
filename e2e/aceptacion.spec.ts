@@ -470,3 +470,25 @@ test("Plazos: cierre el viernes 18 a las 17:00 y recogida hasta el miércoles 23
   await page.goto("/mercadillo");
   expect(await leer("mercadillo_cierre")).not.toBe("2026-12-18T16:00:00.000Z");
 });
+
+test("Inventario por sala en PDF, completo y de una sola sala", async ({ page }) => {
+  await entrar(page, "javier@quum.com", "Javier", "responsable");
+  const r = await page.request.get("/api/exportar/salas.pdf");
+  expect(r.status()).toBe(200);
+  expect(r.headers()["content-type"]).toBe("application/pdf");
+  const pdf = await r.body();
+  expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+  const paginas = (pdf.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length;
+  expect(paginas).toBeGreaterThan(5);
+  const sala = await db.salaOrigen.findFirstOrThrow({ where: { articulos: { some: { fotos: { some: {} } } } } });
+  await page.goto(`/salas/${sala.id}`);
+  const enlace = page.getByRole("link", { name: "Imprimir esta sala" });
+  await expect(enlace).toHaveAttribute("href", `/api/exportar/salas.pdf?sala=${sala.id}`);
+  const una = await page.request.get(`/api/exportar/salas.pdf?sala=${sala.id}`);
+  expect(una.status()).toBe(200);
+  expect((await una.body()).length).toBeLessThan(pdf.length);
+  // Sin sesión no se descarga.
+  const anon = await page.context().browser()!.newContext();
+  expect((await anon.request.get("/api/exportar/salas.pdf", { maxRedirects: 0 })).status()).not.toBe(200);
+  await anon.close();
+});

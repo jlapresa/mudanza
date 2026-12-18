@@ -19,7 +19,10 @@ export default async function Sala({ params, searchParams }: { params: Promise<{
   return (
     <>
       <p className="sutil" style={{ marginBottom: 0 }}><Link href="/salas">Salas</Link> · {sala.planta}</p>
-      <h1>{sala.nombre}</h1>
+      <div className="fila" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+        <h1>{sala.nombre}</h1>
+        <a className="boton" href={`/api/exportar/salas.pdf?sala=${id}`} download>Imprimir esta sala</a>
+      </div>
       <Filtros f={f} zonas={await zonasActivas()} accion={`/salas/${id}`} />
       <ListaConFicha articulos={articulos} base={`/salas/${id}`} params={qs} abierto={sp.a} u={u} total={articulos.length} />
     </>
